@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-An enterprise-grade, **metadata-driven Azure Lakehouse platform** engineered for multi-environment isolation (`dev` / `prod`), zero-secret identity federation, and declarative schema governance. Infrastructure is split into two clean Terraform stacks—separating core Azure networking/storage/compute from Unity Catalog metastore governance—while ingestion is driven by JSON metadata (`config/ingestion_config.json`), versioned SQL control tables (Liquibase), and Databricks Asset Bundles (DABs).
+A **metadata-driven Azure Lakehouse platform** built for isolated `dev` / `prod` environments, managed-identity storage access, and versioned schema control. Infrastructure is split into two Terraform stacks so core Azure networking, storage, and compute deploy separately from Unity Catalog metastore governance. Ingestion is driven by JSON metadata (`config/ingestion_config.json`), Liquibase-managed control and audit tables, and Databricks Asset Bundles (DABs).
 
 ## Architecture
 
@@ -47,11 +47,11 @@ flowchart LR
 
 ## Key Engineering Decisions
 
-1. **Two-Stage Terraform State Separation (`01-core-platform` vs. `02-unity-catalog`)**: Decouples Azure foundational infrastructure (VNet, ADLS Gen2, Key Vault, ADF, Databricks Workspace) from workspace-level Unity Catalog governance (`databricks_metastore_assignment`, `databricks_catalog`, `databricks_external_location`). This prevents circular provider initialization dependencies and enables independent RBAC boundaries between cloud platform engineers and data governance leads.
-2. **VNet-Injected Workspace with No Public IP**: The Databricks workspace deploys inside delegated `snet-dbx-public` and `snet-dbx-private` subnets with `no_public_ip = true` (Secure Cluster Connectivity), avoiding public worker IPs while keeping storage traffic private.
-3. **Managed Identity Federation via Access Connector**: Unity Catalog accesses ADLS Gen2 through an `azurerm_databricks_access_connector` backed by a User-Assigned Managed Identity (`Storage Blob Data Contributor`)—eliminating long-lived SAS tokens or storage account keys.
-4. **Metadata-Driven PySpark Engine with Watermarks & Schema Evolution**: Adding a new source entity requires only a JSON entry in `config/ingestion_config.json` (plus optional Liquibase seed) rather than writing bespoke ingestion notebooks. Incremental runs track high-watermarks, enforce or evolve schemas deterministically, and stamp every record with `_ingested_at`, `_batch_id`, and `_source_file`.
-5. **Versioned Control & Audit DDL via Liquibase**: `db/changelog/db.changelog-master.xml` manages `ctl.ingestion_config`, `ctl.watermark_state`, `aud.pipeline_run_log`, and `aud.schema_evolution_log` with explicit constraints and rollback support.
+1. **Two-Stage Terraform State Separation (`01-core-platform` vs. `02-unity-catalog`)**: Splits Azure foundational resources (VNet, ADLS Gen2, Key Vault, ADF, Databricks Workspace) from workspace-level Unity Catalog governance (`databricks_metastore_assignment`, `databricks_catalog`, `databricks_external_location`). Keeping these in separate state files avoids provider initialization ordering issues and lets cloud infra and data governance teams maintain separate RBAC boundaries.
+2. **VNet-Injected Workspace with No Public IP**: Deploys the Databricks workspace into delegated `snet-dbx-public` and `snet-dbx-private` subnets with `no_public_ip = true` (Secure Cluster Connectivity), keeping cluster traffic off public IPs.
+3. **Managed Identity Access via Access Connector**: Unity Catalog reads and writes ADLS Gen2 through an `azurerm_databricks_access_connector` backed by a User-Assigned Managed Identity (`Storage Blob Data Contributor`), removing the need for SAS tokens or storage account keys.
+4. **Metadata-Driven PySpark Loader (`MetadataLoader`)**: Adding a new source table only requires an entry in `config/ingestion_config.json` rather than a new notebook. Incremental loads filter against stored high-watermarks, align or reject schema changes based on `schema_evolution`, and stamp `_ingested_at`, `_batch_id`, and `_source_file` on every row.
+5. **Versioned Control & Audit DDL via Liquibase**: `db/changelog/db.changelog-master.xml` tracks DDL for `ctl.ingestion_config`, `ctl.watermark_state`, `aud.pipeline_run_log`, and `aud.schema_evolution_log` with explicit foreign keys, indexes, and rollback blocks.
 
 ## Repository Structure
 

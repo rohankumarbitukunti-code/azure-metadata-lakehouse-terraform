@@ -141,7 +141,7 @@ resource "azurerm_key_vault" "platform" {
   sku_name                   = "standard"
   soft_delete_retention_days = 7
   purge_protection_enabled   = var.environment == "prod"
-  enable_rbac_authorization  = true
+  rbac_authorization_enabled = true
   tags                       = local.common_tags
 }
 

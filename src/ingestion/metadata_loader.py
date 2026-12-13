@@ -318,8 +318,7 @@ class MetadataLoader:
     @staticmethod
     def _pyarrow_schema_to_spark(pa_schema: object) -> StructType:
         fields = [
-            StructField(f.name, _arrow_type_to_spark(f.type), nullable=True)
-            for f in pa_schema
+            StructField(f.name, _arrow_type_to_spark(f.type), nullable=True) for f in pa_schema
         ]
         return StructType(fields)
 
@@ -387,9 +386,9 @@ class MetadataLoader:
         fallback_source: str = "in-memory",
     ) -> DataFrame:
         """Attach standard Lakehouse audit metadata columns."""
-        source_file_expr = F.when(
-            F.length(F.input_file_name()) > 0, F.input_file_name()
-        ).otherwise(F.lit(fallback_source))
+        source_file_expr = F.when(F.length(F.input_file_name()) > 0, F.input_file_name()).otherwise(
+            F.lit(fallback_source)
+        )
 
         return (
             df.withColumn("_ingested_at", F.current_timestamp())
