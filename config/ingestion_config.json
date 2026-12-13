@@ -1,0 +1,46 @@
+{
+  "framework_version": "1.0.0",
+  "default_output_format": "parquet",
+  "entities": [
+    {
+      "entity_name": "orders",
+      "source_format": "json",
+      "source_subpath": "orders",
+      "target_table": "bronze_orders",
+      "load_type": "incremental",
+      "watermark_column": "updated_at",
+      "primary_keys": ["order_id"],
+      "partition_by": ["order_date"],
+      "schema_evolution": true,
+      "enabled": true
+    },
+    {
+      "entity_name": "customers",
+      "source_format": "csv",
+      "source_subpath": "customers",
+      "source_options": {
+        "header": "true",
+        "inferSchema": "true"
+      },
+      "target_table": "bronze_customers",
+      "load_type": "incremental",
+      "watermark_column": "modified_at",
+      "primary_keys": ["customer_id"],
+      "partition_by": [],
+      "schema_evolution": true,
+      "enabled": true
+    },
+    {
+      "entity_name": "products",
+      "source_format": "json",
+      "source_subpath": "products",
+      "target_table": "bronze_products",
+      "load_type": "full",
+      "watermark_column": null,
+      "primary_keys": ["product_id"],
+      "partition_by": [],
+      "schema_evolution": false,
+      "enabled": true
+    }
+  ]
+}

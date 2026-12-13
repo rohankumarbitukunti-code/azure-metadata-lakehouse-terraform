@@ -1,0 +1,8 @@
+project_name                   = "lakehouse"
+environment                    = "dev"
+location                       = "eastus2"
+vnet_address_space             = ["10.40.0.0/16"]
+databricks_public_subnet_cidr  = "10.40.1.0/24"
+databricks_private_subnet_cidr = "10.40.2.0/24"
+private_endpoints_subnet_cidr  = "10.40.3.0/24"
+databricks_sku                 = "premium"

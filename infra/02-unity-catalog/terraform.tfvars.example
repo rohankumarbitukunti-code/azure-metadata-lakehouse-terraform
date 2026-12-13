@@ -1,0 +1,12 @@
+resource_group_name              = "rg-lakehouse-dev"
+location                         = "eastus2"
+environment                      = "dev"
+metastore_id                     = "00000000-0000-0000-0000-000000000000"
+databricks_workspace_numeric_id  = 1234567890123456
+databricks_workspace_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-lakehouse-dev/providers/Microsoft.Databricks/workspaces/dbw-lakehouse-dev"
+databricks_workspace_url         = "https://adb-1234567890123456.16.azuredatabricks.net"
+storage_account_id               = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-lakehouse-dev/providers/Microsoft.Storage/storageAccounts/stlakehousedev001"
+storage_account_name             = "stlakehousedev001"
+default_catalog_name             = "dev_lakehouse"
+data_engineers_group             = "data-engineers"
+analytics_readers_group          = "analytics-readers"

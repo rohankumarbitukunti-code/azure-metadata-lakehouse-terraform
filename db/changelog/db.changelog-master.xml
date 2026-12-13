@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <!-- =====================================================================
+         Changeset 001: Create Control (ctl) and Audit (aud) Schemas
+         ===================================================================== -->
+    <changeSet id="001-create-schemas" author="rohan.bitukunti">
+        <sql dbms="mssql">
+            IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'ctl') EXEC('CREATE SCHEMA ctl');
+            IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'aud') EXEC('CREATE SCHEMA aud');
+        </sql>
+        <rollback>
+            <sql dbms="mssql">
+                DROP SCHEMA IF EXISTS aud;
+                DROP SCHEMA IF EXISTS ctl;
+            </sql>
+        </rollback>
+    </changeSet>
+
+    <!-- =====================================================================
+         Changeset 002: Metadata Control Table (ctl.ingestion_config)
+         ===================================================================== -->
+    <changeSet id="002-create-ctl-ingestion-config" author="rohan.bitukunti">
+        <createTable schemaName="ctl" tableName="ingestion_config">
+            <column name="config_id" type="INT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_ctl_ingestion_config"/>
+            </column>
+            <column name="entity_name" type="VARCHAR(128)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_ctl_entity_name"/>
+            </column>
+            <column name="source_system" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_format" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_subpath" type="VARCHAR(512)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_catalog" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_schema" type="VARCHAR(128)" defaultValue="bronze">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_table" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="load_type" type="VARCHAR(32)" defaultValue="incremental">
+                <constraints nullable="false"/>
+            </column>
+            <column name="watermark_column" type="VARCHAR(128)"/>
+            <column name="schema_evolution_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- =====================================================================
+         Changeset 003: High-Watermark State Table (ctl.watermark_state)
+         ===================================================================== -->
+    <changeSet id="003-create-ctl-watermark-state" author="rohan.bitukunti">
+        <createTable schemaName="ctl" tableName="watermark_state">
+            <column name="entity_name" type="VARCHAR(128)">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_ctl_watermark_state"/>
+            </column>
+            <column name="watermark_column" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_watermark_value" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_batch_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint
+            baseTableSchemaName="ctl"
+            baseTableName="watermark_state"
+            baseColumnNames="entity_name"
+            constraintName="fk_watermark_entity"
+            referencedTableSchemaName="ctl"
+            referencedTableName="ingestion_config"
+            referencedColumnNames="entity_name"/>
+    </changeSet>
+
+    <!-- =====================================================================
+         Changeset 004: Pipeline Run Audit Log (aud.pipeline_run_log)
+         ===================================================================== -->
+    <changeSet id="004-create-aud-pipeline-run-log" author="rohan.bitukunti">
+        <createTable schemaName="aud" tableName="pipeline_run_log">
+            <column name="run_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_aud_pipeline_run_log"/>
+            </column>
+            <column name="batch_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="records_read" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="records_written" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="previous_watermark" type="VARCHAR(64)"/>
+            <column name="new_watermark" type="VARCHAR(64)"/>
+            <column name="evolved_columns" type="VARCHAR(1024)"/>
+            <column name="error_message" type="VARCHAR(2000)"/>
+            <column name="started_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="completed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createIndex schemaName="aud" tableName="pipeline_run_log" indexName="ix_aud_run_log_entity_started">
+            <column name="entity_name"/>
+            <column name="started_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- =====================================================================
+         Changeset 005: Schema Evolution Audit Table (aud.schema_evolution_log)
+         ===================================================================== -->
+    <changeSet id="005-create-aud-schema-evolution-log" author="rohan.bitukunti">
+        <createTable schemaName="aud" tableName="schema_evolution_log">
+            <column name="evolution_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_aud_schema_evolution_log"/>
+            </column>
+            <column name="batch_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="added_column_name" type="VARCHAR(256)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="added_column_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detected_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,92 @@
+bundle:
+  name: azure-metadata-lakehouse
+
+include:
+  - "config/*.json"
+
+variables:
+  catalog_name:
+    description: Target Unity Catalog name
+    default: dev_lakehouse
+  landing_root:
+    description: ADLS Gen2 landing root path
+    default: abfss://bronze@stlakehousedev.dfs.core.windows.net/landing
+  bronze_root:
+    description: ADLS Gen2 bronze zone root path
+    default: abfss://bronze@stlakehousedev.dfs.core.windows.net/tables
+  spark_version:
+    description: Databricks Runtime LTS version
+    default: 15.4.x-scala2.12
+  node_type_id:
+    description: Azure VM node type for job clusters
+    default: Standard_DS3_v2
+  prod_sp_application_id:
+    description: Service principal application ID for production runs
+    default: "00000000-0000-0000-0000-000000000000"
+
+resources:
+  jobs:
+    metadata_driven_ingestion:
+      name: "[${bundle.target}] Metadata-Driven Bronze Ingestion"
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0 */2 * * ?"
+        timezone_id: "UTC"
+        pause_status: PAUSED
+      tags:
+        environment: ${bundle.target}
+        framework: metadata-loader
+      tasks:
+        - task_key: ingest_all_entities
+          job_cluster_key: ingestion_cluster
+          spark_python_task:
+            python_file: src/ingestion/metadata_loader.py
+            parameters:
+              - "--config"
+              - "config/ingestion_config.json"
+              - "--catalog"
+              - "${var.catalog_name}"
+              - "--landing-root"
+              - "${var.landing_root}"
+              - "--output-root"
+              - "${var.bronze_root}"
+      job_clusters:
+        - job_cluster_key: ingestion_cluster
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            autoscale:
+              min_workers: 1
+              max_workers: 4
+            data_security_mode: USER_ISOLATION
+            spark_conf:
+              spark.databricks.delta.schema.autoMerge.enabled: "true"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://adb-dev-workspace.azuredatabricks.net
+    variables:
+      catalog_name: dev_lakehouse
+      landing_root: abfss://bronze@stlakehousedev.dfs.core.windows.net/landing
+      bronze_root: abfss://bronze@stlakehousedev.dfs.core.windows.net/tables
+
+  prod:
+    mode: production
+    workspace:
+      host: https://adb-prod-workspace.azuredatabricks.net
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.prod_sp_application_id}
+    variables:
+      catalog_name: prod_lakehouse
+      landing_root: abfss://bronze@stlakehouseprod.dfs.core.windows.net/landing
+      bronze_root: abfss://bronze@stlakehouseprod.dfs.core.windows.net/tables
+      node_type_id: Standard_DS4_v2
+    permissions:
+      - group_name: data-engineers
+        level: CAN_VIEW
+      - group_name: platform-admins
+        level: CAN_MANAGE
